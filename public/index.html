@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QRShift Pro — Dynamic QR Code Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <!-- Admin Passcode Gate Modal -->
+  <div id="authModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+    <div class="modal-card auth-card">
+      <div class="brand-badge">
+        <span class="dot"></span> Protected Studio
+      </div>
+      <h2 id="authTitle">Unlock QRShift Pro</h2>
+      <p class="muted">Enter your admin passcode to manage dynamic QR codes and view scanner IP analytics.</p>
+      <div id="authError" class="alert error hidden"></div>
+      <form id="authForm">
+        <label class="field">
+          <span>Admin Passcode</span>
+          <input type="password" id="passcodeInput" placeholder="Enter ADMIN_PASSCODE" required autocomplete="current-password" />
+        </label>
+        <button type="submit" class="btn btn-primary full">Unlock Studio</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Analytics Modal (with Scanner IP & Geo Location) -->
+  <div id="analyticsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="analyticsTitle">
+    <div class="modal-card analytics-card">
+      <div class="modal-head">
+        <div>
+          <span class="eyebrow">Real-Time Scanner IP &amp; Geo Analytics</span>
+          <h2 id="analyticsTitle">QR Analytics</h2>
+        </div>
+        <button class="icon-btn" id="closeAnalyticsBtn" aria-label="Close analytics">&times;</button>
+      </div>
+      <div id="analyticsBody" class="analytics-body"></div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- Top Navigation -->
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="logo-mark" aria-hidden="true">
+          <svg viewBox="0 0 28 28" fill="none">
+            <rect x="2" y="2" width="10" height="10" rx="2.5" stroke="currentColor" stroke-width="2.4" />
+            <rect x="16" y="2" width="10" height="10" rx="2.5" stroke="currentColor" stroke-width="2.4" />
+            <rect x="2" y="16" width="10" height="10" rx="2.5" stroke="currentColor" stroke-width="2.4" />
+            <path d="M16 16h4v4h-4zM22 16h4v4h-4zM16 22h10v4H16z" fill="#0D9488" />
+          </svg>
+        </div>
+        <div>
+          <span class="brand-name">QRShift <span class="pro-pill">PRO</span></span>
+          <span class="brand-sub">Dynamic QR &amp; IP Analytics</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <span id="dbStatus" class="status-pill">Connecting…</span>
+        <button id="resetFormBtn" class="btn btn-primary">+ New Dynamic QR</button>
+        <button id="logoutBtn" class="btn btn-ghost hidden">Lock</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-shell">
+    <!-- KPI Row -->
+    <section class="kpi-grid" aria-label="Dashboard overview">
+      <article class="kpi-card">
+        <span class="kpi-label">Dynamic QRs</span>
+        <strong id="kpiTotal" class="kpi-value">0</strong>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Active Links</span>
+        <strong id="kpiActive" class="kpi-value">0</strong>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Total Scans</span>
+        <strong id="kpiScans" class="kpi-value">0</strong>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Unique Scanners (IPs)</span>
+        <strong id="kpiUnique" class="kpi-value">0</strong>
+      </article>
+    </section>
+
+    <!-- Studio Section: Creator/Editor + Live Branded Preview -->
+    <section class="studio-grid" id="studioSection">
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <span class="eyebrow" id="formModeBadge">Create New</span>
+            <h1 id="formHeading">Design a Dynamic QR</h1>
+          </div>
+          <button id="cancelEditBtn" class="btn btn-ghost hidden" type="button">Cancel Edit</button>
+        </div>
+
+        <!-- Premium QR Type Tabs -->
+        <div class="type-tabs" id="typeTabs" role="tablist" aria-label="QR destination type">
+          <button type="button" class="type-tab active" data-type="url">Website URL</button>
+          <button type="button" class="type-tab" data-type="whatsapp">WhatsApp</button>
+          <button type="button" class="type-tab" data-type="upi">UPI Pay</button>
+          <button type="button" class="type-tab" data-type="biolinks">Multi-Link Bio</button>
+        </div>
+
+        <form id="qrForm" class="qr-form">
+          <input type="hidden" id="editId" value="" />
+          <input type="hidden" id="qrModeInput" value="redirect" />
+
+          <div class="form-row two-col">
+            <label class="field">
+              <span>Title *</span>
+              <input type="text" id="titleInput" placeholder="e.g., Coaching Notes Portal" maxlength="80" required />
+            </label>
+            <label class="field">
+              <span>Category</span>
+              <select id="categoryInput">
+                <option value="General">General</option>
+                <option value="Business">Business</option>
+                <option value="Education">Education</option>
+                <option value="Event">Event</option>
+                <option value="Menu">Menu</option>
+                <option value="Social">Social</option>
+                <option value="App">App</option>
+                <option value="Payment">Payment</option>
+              </select>
+            </label>
+          </div>
+
+          <!-- WhatsApp Helper -->
+          <div id="whatsappHelper" class="helper-box hidden">
+            <div class="form-row two-col">
+              <label class="field">
+                <span>WhatsApp Number (with country code)</span>
+                <input type="text" id="waPhoneInput" placeholder="919876543210" />
+              </label>
+              <label class="field">
+                <span>Pre-filled Message (Optional)</span>
+                <input type="text" id="waMsgInput" placeholder="Hello, I scanned your QR!" />
+              </label>
+            </div>
+          </div>
+
+          <!-- UPI Helper -->
+          <div id="upiHelper" class="helper-box hidden">
+            <div class="form-row three-col">
+              <label class="field">
+                <span>UPI ID (VPA)</span>
+                <input type="text" id="upiIdInput" placeholder="name@upi" />
+              </label>
+              <label class="field">
+                <span>Payee Name</span>
+                <input type="text" id="upiNameInput" placeholder="Your Business Name" />
+              </label>
+              <label class="field">
+                <span>Amount ₹ (Optional)</span>
+                <input type="number" id="upiAmountInput" min="1" step="0.01" placeholder="Any" />
+              </label>
+            </div>
+          </div>
+
+          <!-- Redirect Destination URL (shown for url / whatsapp / upi) -->
+          <label class="field" id="targetUrlWrapper">
+            <span>Destination URL * <small class="hint">(Editable anytime without reprinting!)</small></span>
+            <input type="text" id="targetUrlInput" placeholder="https://example.com/your-page" />
+          </label>
+
+          <!-- Multi-Link Bio Builder (shown for biolinks mode) -->
+          <div id="bioBuilderWrapper" class="bio-builder hidden">
+            <label class="field">
+              <span>Bio Page Subtitle / Description</span>
+              <input type="text" id="bioSubtitleInput" placeholder="e.g., Official links, PDF notes & contact buttons" maxlength="160" />
+            </label>
+            <div class="bio-list-head">
+              <span class="style-title">Action Buttons (up to 6)</span>
+              <button type="button" id="addBioRowBtn" class="btn btn-ghost btn-sm">+ Add Link Button</button>
+            </div>
+            <div id="bioLinksList" class="bio-links-list"></div>
+          </div>
+
+          <label class="field" id="slugFieldWrapper">
+            <span>Custom Short Slug <small class="hint">(Optional — auto-generated if empty)</small></span>
+            <div class="slug-input-group">
+              <span class="slug-prefix" id="slugPrefix">/r/</span>
+              <input type="text" id="slugInput" placeholder="my-dynamic-link" maxlength="48" />
+            </div>
+          </label>
+
+          <!-- Collapsible Premium Routing, Schedule, A/B Test, UTM & PIN Controls -->
+          <details class="accordion">
+            <summary>Premium Controls: Schedule, A/B Testing, OS Routing, UTM &amp; PIN</summary>
+            <div class="accordion-body">
+              <div class="form-row two-col">
+                <label class="field">
+                  <span>Android-Only URL</span>
+                  <input type="text" id="androidUrlInput" placeholder="https://play.google.com/..." />
+                </label>
+                <label class="field">
+                  <span>iOS-Only URL</span>
+                  <input type="text" id="iosUrlInput" placeholder="https://apps.apple.com/..." />
+                </label>
+              </div>
+
+              <div class="form-row two-col">
+                <label class="field">
+                  <span>A/B Test Variant B URL</span>
+                  <input type="url" id="abTestUrlInput" placeholder="https://example.com/offer-b" />
+                </label>
+                <label class="field">
+                  <span>Traffic Split to Variant B (%)</span>
+                  <input type="number" id="abSplitInput" min="0" max="100" value="50" />
+                </label>
+              </div>
+
+              <div class="form-row three-col">
+                <label class="field">
+                  <span>Start Schedule</span>
+                  <input type="datetime-local" id="startsAtInput" />
+                </label>
+                <label class="field">
+                  <span>Expire Schedule</span>
+                  <input type="datetime-local" id="expiresAtInput" />
+                </label>
+                <label class="field">
+                  <span>Max Scan Limit</span>
+                  <input type="number" id="maxScansInput" min="1" placeholder="Unlimited" />
+                </label>
+              </div>
+
+              <div class="form-row two-col">
+                <label class="field">
+                  <span>Expired / Paused Fallback URL</span>
+                  <input type="url" id="fallbackUrlInput" placeholder="https://example.com/expired-offer" />
+                </label>
+                <label class="field">
+                  <span>Access PIN (4–12 chars)</span>
+                  <input type="text" id="pinInput" minlength="4" maxlength="12" placeholder="Leave blank for open" />
+                </label>
+              </div>
+
+              <div class="form-row three-col">
+                <label class="field">
+                  <span>UTM Source</span>
+                  <input type="text" id="utmSourceInput" placeholder="qr_poster" maxlength="60" />
+                </label>
+                <label class="field">
+                  <span>UTM Medium</span>
+                  <input type="text" id="utmMediumInput" placeholder="print" maxlength="60" />
+                </label>
+                <label class="field">
+                  <span>UTM Campaign</span>
+                  <input type="text" id="utmCampaignInput" placeholder="winter_batch" maxlength="80" />
+                </label>
+              </div>
+
+              <label class="checkbox-row hidden" id="removePinRow">
+                <input type="checkbox" id="removePinCheckbox" />
+                <span>Remove existing PIN lock from this QR code</span>
+              </label>
+            </div>
+          </details>
+
+          <!-- Designer Style Studio -->
+          <div class="style-box">
+            <div class="style-box-head">
+              <span class="style-title">QR Visual Theme, Center Badge &amp; Poster CTA</span>
+              <div class="preset-row" id="presetRow" aria-label="Color presets"></div>
+            </div>
+            <div class="form-row five-col">
+              <label class="field color-field">
+                <span>QR Ink</span>
+                <input type="color" id="fgColorInput" value="#141413" />
+              </label>
+              <label class="field color-field">
+                <span>QR Bg</span>
+                <input type="color" id="bgColorInput" value="#FFFFFF" />
+              </label>
+              <label class="field color-field">
+                <span>Accent</span>
+                <input type="color" id="accentColorInput" value="#0D9488" />
+              </label>
+              <label class="field">
+                <span>Center Logo</span>
+                <input type="text" id="logoTextInput" placeholder="e.g. QR" maxlength="6" />
+              </label>
+              <label class="field">
+                <span>CTA Label</span>
+                <input type="text" id="ctaTextInput" value="SCAN ME" maxlength="28" />
+              </label>
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" id="submitBtn" class="btn btn-primary btn-lg">Generate Dynamic QR</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Live Branded Card Preview -->
+      <aside class="panel preview-panel">
+        <div class="panel-head">
+          <div>
+            <span class="eyebrow">Live Preview</span>
+            <h2>Branded Print Card</h2>
+          </div>
+          <span class="tag-pill" id="previewFeatureTag">Dynamic</span>
+        </div>
+
+        <div class="poster-stage">
+          <div class="poster-card" id="posterCard">
+            <div class="poster-accent-bar" id="previewAccentBar"></div>
+            <div class="poster-title" id="previewTitle">Your Dynamic QR</div>
+            <div class="poster-qr-frame">
+              <div id="previewQrContainer" class="qr-svg-wrap">
+                <div class="qr-skeleton">Loading preview…</div>
+              </div>
+              <div id="previewLogoBadge" class="qr-center-logo hidden"></div>
+            </div>
+            <div class="poster-cta" id="previewCta">SCAN ME</div>
+            <div class="poster-url" id="previewShortUrl">/r/auto-slug</div>
+          </div>
+        </div>
+
+        <p class="preview-note">
+          Every scan automatically logs the scanner's <strong>IP address, City/Country, Device, OS &amp; Route</strong> in real time.
+        </p>
+      </aside>
+    </section>
+
+    <!-- Dynamic QR Library -->
+    <section class="library-section">
+      <div class="library-head">
+        <div>
+          <span class="eyebrow">Your Active Workspace</span>
+          <h2>Dynamic QR Library</h2>
+        </div>
+        <div class="library-controls">
+          <input type="search" id="searchInput" class="search-input" placeholder="Search title, slug, or URL…" />
+          <select id="filterCategory" class="filter-select" aria-label="Filter by category">
+            <option value="All">All Categories</option>
+            <option value="General">General</option>
+            <option value="Business">Business</option>
+            <option value="Education">Education</option>
+            <option value="Event">Event</option>
+            <option value="Menu">Menu</option>
+            <option value="Social">Social</option>
+            <option value="App">App</option>
+            <option value="Payment">Payment</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="qrGrid" class="qr-grid">
+        <div class="empty-state">Loading your dynamic QR codes…</div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>QRShift Pro — Open-Source Dynamic QR &amp; IP Analytics Engine</span>
+      <span>Node.js · Express · MongoDB Atlas</span>
+    </div>
+  </footer>
+
+  <script src="/js/app.js"></script>
+</body>
+</html>
